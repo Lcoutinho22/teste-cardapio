@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Adega & Tabacaria VIP | Cardápio Digital</title>
+    <style>
+        /* --- CSS VARIABLES & RESET --- */
+        :root {
+            --bg-color: #121212;
+            --card-bg: #1e1e1e;
+            --primary: #00ff88; /* Verde Neon */
+            --primary-dark: #00cc6a;
+            --text-light: #ffffff;
+            --text-dim: #b0b0b0;
+            --danger: #ff4d4d; /* Vermelho para erros/remover */
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        
+        body { background-color: var(--bg-color); color: var(--text-light); padding-bottom: 90px; }
+
+        /* --- HEADER --- */
+        header {
+            background: linear-gradient(to bottom, #000000, #121212);
+            padding: 25px 20px;
+            text-align: center;
+            border-bottom: 2px solid var(--primary);
+            margin-bottom: 10px;
+        }
+        h1 { font-size: 1.8rem; text-transform: uppercase; letter-spacing: 2px; color: var(--primary); margin-bottom: 5px; text-shadow: 0 0 10px rgba(0, 255, 136, 0.3); }
+        p.subtitle { color: var(--text-dim); font-size: 0.9rem; }
+
+        /* --- NAVEGAÇÃO --- */
+        .categories {
+            display: flex;
+            overflow-x: auto;
+            padding: 15px;
+            gap: 10px;
+            position: sticky;
+            top: 0;
+            background: rgba(18, 18, 18, 0.95);
+            backdrop-filter: blur(5px);
+            z-index: 10;
+            border-bottom: 1px solid #333;
+            scrollbar-width: none;
+        }
+        .categories::-webkit-scrollbar { display: none; }
+
+        .cat-btn {
+            background: var(--card-bg);
+            color: var(--text-light);
+            border: 1px solid #333;
+            padding: 10px 20px;
+            border-radius: 25px;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: 0.3s;
+            font-size: 0.9rem;
+        }
+        .cat-btn.active { 
+            background: var(--primary); 
+            color: #000; 
+            font-weight: 800; 
+            border-color: var(--primary); 
+            box-shadow: 0 0 15px rgba(0, 255, 136, 0.4);
+        }
+
+        /* --- GRID DE PRODUTOS --- */
+        .menu-section { padding: 25px 15px; }
+        .section-title { 
+            font-size: 1.4rem; 
+            margin-bottom: 20px; 
+            border-left: 5px solid var(--primary); 
+            padding-left: 15px; 
+            text-transform: uppercase;
+        }
+
+        .grid { display: grid; grid-template-columns: 1fr; gap: 20px; }
+        @media(min-width: 600px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+        @media(min-width: 900px) { .grid { grid-template-columns: repeat(3, 1fr); } }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 16px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+            border: 1px solid #2a2a2a;
+        }
+        
+        .card-img-top {
+            width: 100%;
+            height: 160px;
+            object-fit: cover;
+            background-color: #2a2a2a;
+        }
+
+        .card-body { padding: 15px; display: flex; flex-direction: column; flex-grow: 1; }
+        .card-title { font-size: 1.15rem; font-weight: 700; margin-bottom: 5px; color: #fff; }
+        .card-desc { font-size: 0.85rem; color: #aaa; margin-bottom: 15px; line-height: 1.4; flex-grow: 1; }
+        .card-footer { display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding-top: 10px; border-top: 1px solid #333; }
+        .price { font-size: 1.25rem; color: var(--primary); font-weight: 800; }
+        
+        .btn-add {
+            background: var(--primary); color: #000; border: none; padding: 10px 20px;
+            border-radius: 8px; font-weight: 800; cursor: pointer; text-transform: uppercase; font-size: 0.85rem;
+        }
+        .btn-add:active { transform: scale(0.95); background: var(--primary-dark); }
+
+        /* --- MODAIS (GERAL) --- */
+        .modal {
+            display: none;
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85); backdrop-filter: blur(3px); z-index: 100;
+            justify-content: center; align-items: flex-end;
+        }
+        @media(min-width: 600px) { .modal { align-items: center; } .modal-content { border-radius: 20px; } }
+        .modal.active { display: flex; }
+        
+        .modal-content {
+            background: #1a1a1a; width: 100%; max-width: 500px;
+            border-radius: 25px 25px 0 0; padding: 25px;
+            animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            max-height: 90vh; overflow-y: auto; border-top: 2px solid var(--primary);
+            display: flex; flex-direction: column;
+        }
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+
+        .modal-header { display: flex; justify-content: space-between; margin-bottom: 20px; border-bottom: 1px solid #333; padding-bottom: 15px; align-items: center; }
+        .close-modal { background: #333; border: none; color: var(--text-light); width: 30px; height: 30px; border-radius: 50%; font-size: 1.2rem; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+
+        /* --- ESTILO ESPECÍFICO DO CARRINHO --- */
+        .cart-item {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 15px 0; border-bottom: 1px solid #333;
+        }
+        .cart-item-info { flex-grow: 1; padding-right: 10px; }
+        .cart-item-name { font-weight: bold; font-size: 1rem; color: #fff; }
+        .cart-item-price { color: var(--primary); font-size: 0.9rem; }
+        .btn-remove {
+            color: var(--danger); background: rgba(255, 77, 77, 0.1); border: 1px solid var(--danger);
+            padding: 5px 10px; border-radius: 5px; font-size: 0.8rem; cursor: pointer;
+        }
+        .cart-total-row {
+            margin-top: 20px; display: flex; justify-content: space-between; font-size: 1.3rem; font-weight: bold; color: var(--text-light);
+        }
+        .btn-checkout-final {
+            background: var(--primary); color: #000; width: 100%; padding: 15px; border: none; border-radius: 10px;
+            font-size: 1.1rem; font-weight: 800; margin-top: 20px; cursor: pointer; display: flex; justify-content: center; align-items: center; gap: 10px;
+        }
+
+        /* --- ESTILO DO MODAL DE WHISKY --- */
+        .radio-label {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 12px 15px; background: #2a2a2a; margin-bottom: 8px; border-radius: 10px; cursor: pointer; border: 1px solid transparent;
+        }
+        .radio-label:hover { border-color: #555; }
+        .radio-label input { accent-color: var(--primary); transform: scale(1.2); margin-right: 10px; }
+
+        /* --- BARRA FLUTUANTE --- */
+        .cart-bar {
+            position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+            width: 92%; max-width: 500px; background: var(--primary); color: #000;
+            padding: 15px 25px; border-radius: 50px;
+            display: flex; justify-content: space-between; align-items: center;
+            box-shadow: 0 0 25px rgba(0, 255, 136, 0.5); cursor: pointer; z-index: 90;
+            display: none; font-weight: 800;
+        }
+        .cart-bar.visible { display: flex; }
+
+        /* --- TOAST --- */
+        .toast {
+            position: fixed; top: 20px; right: 20px;
+            background: #222; color: white; padding: 12px 25px;
+            border-left: 4px solid var(--primary); border-radius: 8px;
+            transform: translateX(150%); transition: 0.4s; z-index: 200; font-weight: bold;
+        }
+        .toast.show { transform: translateX(0); }
+
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>ADEGA & TABACO 24H</h1>
+        <p class="subtitle">O melhor kit para sua sessão e larica.</p>
+    </header>
+
+    <nav class="categories">
+        <button class="cat-btn active" onclick="scrollToSection('salgados', this)">Mata Larica</button>
+        <button class="cat-btn" onclick="scrollToSection('tabacaria', this)">Tabacaria</button>
+        <button class="cat-btn" onclick="scrollToSection('copao', this)">Monte seu Copão</button>
+        <button class="cat-btn" onclick="scrollToSection('combos', this)">Combos VIP</button>
+    </nav>
+
+    <div id="toast" class="toast">Item adicionado!</div>
+
+    <main>
+        <section id="salgados" class="menu-section">
+            <h2 class="section-title">🍟 Pra Matar a Fome</h2>
+            <div class="grid" id="grid-salgados"></div>
+        </section>
+
+        <section id="tabacaria" class="menu-section">
+            <h2 class="section-title">🚬 Tabacaria Premium</h2>
+            <div class="grid" id="grid-tabacaria"></div>
+        </section>
+
+        <section id="copao" class="menu-section">
+            <h2 class="section-title">🥃 Copão do Patrão</h2>
+            <div class="grid">
+                <div class="card" style="border: 2px solid var(--primary);">
+                    <img src="https://placehold.co/600x400/222/00ff88?text=Copao+700ml+VIP" alt="Copão" class="card-img-top">
+                    <div class="card-body">
+                        <h3 class="card-title">Monte seu Copão 700ml</h3>
+                        <p class="card-desc">Personalize agora! Whisky, energético e gelo.</p>
+                        <div class="card-footer">
+                            <span class="price">R$ 25,00</span>
+                            <button class="btn-add" onclick="openCopaoModal()">MONTAR AGORA</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="combos" class="menu-section">
+            <h2 class="section-title">🚀 Combos Turbinados</h2>
+            <div class="grid" id="grid-combos"></div>
+        </section>
+    </main>
+
+    <div id="cart-bar" class="cart-bar" onclick="openCartModal()">
+        <div style="display:flex; flex-direction:column; align-items:flex-start; line-height:1.2;">
+            <span id="cart-count-txt">0 Itens</span>
+            <span id="cart-total-txt" style="font-size:0.8rem; opacity: 0.8;">Total: R$ 0,00</span>
+        </div>
+        <span>VER CARRINHO <span style="font-size:1.2rem; vertical-align: middle;">▲</span></span>
+    </div>
+
+    <div id="modal-copao" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Montar Copão 700ml</h3>
+                <button class="close-modal" onclick="closeModal('modal-copao')">&times;</button>
+            </div>
+            
+            <form id="copao-form">
+                <div class="option-group">
+                    <h4 style="color:var(--primary); margin-bottom:10px;">1. Escolha o Whisky</h4>
+                    <label class="radio-label">
+                        <span><input type="radio" name="whisky" value="Cavalo Branco" checked> Cavalo Branco</span>
+                        <span>+R$ 0,00</span>
+                    </label>
+                    <label class="radio-label">
+                        <span><input type="radio" name="whisky" value="Red Label"> Red Label</span>
+                        <span>+R$ 5,00</span>
+                    </label>
+                    <label class="radio-label">
+                        <span><input type="radio" name="whisky" value="Jack Daniels"> Jack Daniels</span>
+                        <span>+R$ 10,00</span>
+                    </label>
+                </div>
+                <div class="option-group">
+                    <h4 style="color:var(--primary); margin-bottom:10px;">2. Sabor do Gelo</h4>
+                    <label class="radio-label"><span><input type="radio" name="gelo" value="Coco" checked> Coco</span></label>
+                    <label class="radio-label"><span><input type="radio" name="gelo" value="Maracujá"> Maracujá</span></label>
+                </div>
+                <div class="option-group">
+                    <h4 style="color:var(--primary); margin-bottom:10px;">3. Energético</h4>
+                    <label class="radio-label"><span><input type="radio" name="energetico" value="Tradicional" checked> Tradicional</span></label>
+                    <label class="radio-label"><span><input type="radio" name="energetico" value="Tropical"> Tropical</span></label>
+                    <label class="radio-label"><span><input type="radio" name="energetico" value="Melancia"> Melancia</span></label>
+                </div>
+
+                <button type="button" class="btn-add" style="width: 100%; padding: 15px; font-size: 1.1rem; margin-top: 10px;" onclick="addCopaoToCart()">ADICIONAR AO PEDIDO</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="modal-cart" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Seu Pedido</h3>
+                <button class="close-modal" onclick="closeModal('modal-cart')">&times;</button>
+            </div>
+            
+            <div id="cart-items-container" style="margin-bottom: 20px;">
+                </div>
+
+            <div class="cart-total-row">
+                <span>Total:</span>
+                <span id="modal-cart-total" style="color: var(--primary);">R$ 0,00</span>
+            </div>
+
+            <button class="btn-checkout-final" onclick="finalizeOrderWhatsApp()">
+                <span>ENVIAR PEDIDO NO ZAP</span>
+                <svg width="24" height="24" fill="none" viewBox="0 0 24 24"><path fill="black" d="M12.003 2C6.48 2 2 6.48 2 12.003c0 1.77.46 3.47 1.33 4.97L2.005 22l5.16-1.34c1.46.79 3.12 1.25 4.838 1.25 5.52 0 10-4.48 10-10.003C22 6.48 17.52 2 12.003 2zm-1.8 14.5c-.3.08-.68.12-1.15-.07-1.42-.56-2.6-1.46-3.66-2.52-1.06-1.06-1.96-2.24-2.52-3.66-.2-.48-.15-.85-.07-1.15.14-.5.42-.87.77-1.2.35-.35.7-.5 1.05-.15.1.1.2.22.32.35.32.35.7.8 1.05 1.3.35.5.35.85.1 1.1-.12.12-.25.25-.4.4-.15.15-.22.28-.1.52.28.53.68 1.03 1.15 1.5.47.47.97.87 1.5 1.15.24.12.37.05.52-.1.15-.15.27-.27.4-.4.25-.25.6-.25 1.1.1.5.35.95.73 1.3 1.05.12.12.25.22.35.32.35.35.2.7-.15 1.05-.33.35-.7.63-1.2.77z"/></svg>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. CONFIGURAÇÃO ---
+        const whatsappNumber = "5511999999999"; 
+        
+        // --- 2. DADOS DOS PRODUTOS ---
+        const products = {
+            salgados: [
+                { id: 1, name: "Coxinha de Frango (G)", price: 6.00, img: "https://placehold.co/400x300/333/fff?text=Coxinha+G" },
+                { id: 2, name: "Kibe com Queijo", price: 6.50, img: "https://placehold.co/400x300/333/fff?text=Kibe+Queijo" },
+                { id: 3, name: "Pastelão de Carne", price: 8.00, img: "https://placehold.co/400x300/333/fff?text=Pastelao" },
+                { id: 10, name: "Hamburgão Cheddar", price: 9.50, img: "https://placehold.co/400x300/333/fff?text=Hamburgao" },
+                { id: 11, name: "Enroladinho Salsicha", price: 5.00, img: "https://placehold.co/400x300/333/fff?text=Enroladinho" },
+                { id: 12, name: "Coxinha de Costela", price: 8.50, img: "https://placehold.co/400x300/333/fff?text=Coxinha+Costela" },
+                { id: 13, name: "Esfiha de Carne", price: 4.50, img: "https://placehold.co/400x300/333/fff?text=Esfiha+Carne" },
+                { id: 14, name: "Esfiha Frango c/ Catupiry", price: 4.50, img: "https://placehold.co/400x300/333/fff?text=Esfiha+Frango" },
+                { id: 15, name: "Bolinho de Carne Seca", price: 7.00, img: "https://placehold.co/400x300/333/fff?text=Bolinho+Seca" },
+                { id: 16, name: "Risole Presunto e Queijo", price: 5.50, img: "https://placehold.co/400x300/333/fff?text=Risole" },
+                { id: 17, name: "Bauru de Forno", price: 7.00, img: "https://placehold.co/400x300/333/fff?text=Bauru" },
+                { id: 18, name: "Pizza Brotinho 4 Queijos", price: 12.00, img: "https://placehold.co/400x300/333/fff?text=Pizza+Brotinho" },
+                { id: 19, name: "Mini Churros (6 uni)", price: 10.00, img: "https://placehold.co/400x300/333/fff?text=Churros" }
+            ],
+            tabacaria: [
+                { id: 4, name: "Seda King Size", price: 5.00, img: "https://placehold.co/400x300/333/fff?text=Seda+King" },
+                { id: 5, name: "Isqueiro Clipper", price: 10.00, img: "https://placehold.co/400x300/333/fff?text=Clipper" },
+                { id: 6, name: "Essência Love 66", price: 18.00, img: "https://placehold.co/400x300/333/fff?text=Love+66" },
+                { id: 20, name: "Carvão Coco (1kg)", price: 28.00, img: "https://placehold.co/400x300/333/fff?text=Carvao+Coco" },
+                { id: 21, name: "Alumínio Predator", price: 15.00, img: "https://placehold.co/400x300/333/fff?text=Aluminio" },
+                { id: 22, name: "Essência Zomo Strong", price: 16.00, img: "https://placehold.co/400x300/333/fff?text=Zomo+Strong" },
+                { id: 23, name: "Essência Nay Cherry", price: 19.00, img: "https://placehold.co/400x300/333/fff?text=Nay+Cherry" },
+                { id: 24, name: "Piteira de Vidro", price: 12.00, img: "https://placehold.co/400x300/333/fff?text=Piteira+Vidro" },
+                { id: 25, name: "Dichavador Metal", price: 35.00, img: "https://placehold.co/400x300/333/fff?text=Dichavador" },
+                { id: 26, name: "Slick de Silicone", price: 8.00, img: "https://placehold.co/400x300/333/fff?text=Slick" },
+                { id: 27, name: "Blunt Juicy Jay", price: 10.00, img: "https://placehold.co/400x300/333/fff?text=Blunt" },
+                { id: 28, name: "Isqueiro Maçarico", price: 20.00, img: "https://placehold.co/400x300/333/fff?text=Macarico" }
+            ],
+            combos: [
+                { id: 7, name: "Combo Esquenta (6 Latões)", price: 35.00, img: "https://placehold.co/400x300/333/fff?text=Cerveja" },
+                { id: 8, name: "Kit Sessão (Seda+Piteira+Fogo)", price: 20.00, img: "https://placehold.co/400x300/333/fff?text=Kit+420" }
+            ]
+        };
+
+        // --- 3. RENDERIZAÇÃO ---
+        function renderCategory(category, elementId) {
+            const container = document.getElementById(elementId);
+            container.innerHTML = "";
+            products[category].forEach(item => {
+                container.innerHTML += `
+                    <div class="card">
+                        <img src="${item.img}" alt="${item.name}" class="card-img-top" loading="lazy">
+                        <div class="card-body">
+                            <h3 class="card-title">${item.name}</h3>
+                            <div class="card-footer">
+                                <span class="price">R$ ${item.price.toFixed(2).replace('.', ',')}</span>
+                                <button class="btn-add" onclick="addToCart('${item.name}', ${item.price})">ADICIONAR</button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+        renderCategory('salgados', 'grid-salgados');
+        renderCategory('tabacaria', 'grid-tabacaria');
+        renderCategory('combos', 'grid-combos');
+
+        // --- 4. LÓGICA DO CARRINHO ---
+        let cart = [];
+
+        function addToCart(name, price) {
+            cart.push({ name, price });
+            updateCartUI();
+            showToast(`+ ${name} adicionado!`);
+        }
+
+        function updateCartUI() {
+            const count = cart.length;
+            const total = cart.reduce((acc, item) => acc + item.price, 0);
+            
+            document.getElementById('cart-count-txt').innerText = `${count} Item(s)`;
+            document.getElementById('cart-total-txt').innerText = `Total: R$ ${total.toFixed(2).replace('.', ',')}`;
+            
+            const cartBar = document.getElementById('cart-bar');
+            if (count > 0) cartBar.classList.add('visible');
+            else cartBar.classList.remove('visible');
+        }
+
+        // --- 5. LÓGICA DO MODAL DE CARRINHO (NOVO) ---
+        function openCartModal() {
+            const container = document.getElementById('cart-items-container');
+            const totalEl = document.getElementById('modal-cart-total');
+            container.innerHTML = "";
+
+            if (cart.length === 0) {
+                container.innerHTML = "<p style='color:#777; text-align:center;'>Seu carrinho está vazio.</p>";
+                totalEl.innerText = "R$ 0,00";
+            } else {
+                let total = 0;
+                cart.forEach((item, index) => {
+                    total += item.price;
+                    container.innerHTML += `
+                        <div class="cart-item">
+                            <div class="cart-item-info">
+                                <div class="cart-item-name">${item.name}</div>
+                                <div class="cart-item-price">R$ ${item.price.toFixed(2).replace('.', ',')}</div>
+                            </div>
+                            <button class="btn-remove" onclick="removeFromCart(${index})">
+                                ❌ Remover
+                            </button>
+                        </div>
+                    `;
+                });
+                totalEl.innerText = `R$ ${total.toFixed(2).replace('.', ',')}`;
+            }
+
+            document.getElementById('modal-cart').classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function removeFromCart(index) {
+            cart.splice(index, 1); // Remove item do array
+            updateCartUI(); // Atualiza barra inferior
+            openCartModal(); // Re-renderiza o modal
+            
+            if(cart.length === 0) closeModal('modal-cart');
+        }
+
+        // --- 6. FUNÇÕES GERAIS DE MODAL ---
+        function openCopaoModal() {
+            document.getElementById('modal-copao').classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.remove('active');
+            document.body.style.overflow = 'auto';
+        }
+
+        function addCopaoToCart() {
+            const form = document.getElementById('copao-form');
+            const whisky = form.whisky.value;
+            const gelo = form.gelo.value;
+            const energetico = form.energetico.value;
+
+            let finalPrice = 25.00;
+            if (whisky === "Red Label") finalPrice += 5;
+            if (whisky === "Jack Daniels") finalPrice += 10;
+
+            const description = `Copão (${whisky}, Gelo ${gelo}, Energético ${energetico})`;
+            addToCart(description, finalPrice);
+            closeModal('modal-copao');
+        }
+
+        // --- 7. FINALIZAR PEDIDO (WHATSAPP) ---
+        function finalizeOrderWhatsApp() {
+            if (cart.length === 0) return;
+
+            const hour = new Date().getHours();
+            const saudacao = hour < 18 ? "Boa tarde" : "Boa noite";
+            let msg = `*${saudacao}! Novo Pedido pelo Site:*\n\n`;
+            let total = 0;
+
+            // Agrupa itens para o resumo do zap
+            const summary = {};
+            cart.forEach(item => {
+                if(!summary[item.name]) summary[item.name] = { qtd: 0, subtotal: 0 };
+                summary[item.name].qtd += 1;
+                summary[item.name].subtotal += item.price;
+                total += item.price;
+            });
+
+            for (const [name, data] of Object.entries(summary)) {
+                msg += `▪️ ${data.qtd}x ${name} - R$ ${data.subtotal.toFixed(2).replace('.', ',')}\n`;
+            }
+
+            msg += `\n*💰 Total: R$ ${total.toFixed(2).replace('.', ',')}*`;
+            msg += `\n\n📍 *Endereço:* (Digite aqui)`;
+            msg += `\n💳 *Pagamento:* (Pix/Cartão)`;
+
+            const url = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(msg)}`;
+            window.open(url, '_blank');
+        }
+
+        // --- 8. UTILS ---
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.innerText = message;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 2500);
+        }
+
+        function scrollToSection(id, btn) {
+            const section = document.getElementById(id);
+            const y = section.getBoundingClientRect().top + window.pageYOffset - 70;
+            window.scrollTo({top: y, behavior: 'smooth'});
+            document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+        }
+    </script>
+</body>
+</html>
